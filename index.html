@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PrivacySide</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    background: #222;
+  }
+
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Phone-sized screen frame — no device mockup, just the screen */
+  .device {
+    width: 390px;
+    height: 844px;
+    max-width: 100vw;
+    max-height: 100vh;
+    position: relative;
+    overflow: hidden;
+    border-radius: 44px;
+    background: #000;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+
+  /* Scale down on small screens but keep phone proportions */
+  @media (max-height: 860px) {
+    .device {
+      transform: scale(calc(100vh / 880));
+      transform-origin: center;
+    }
+  }
+
+  /* Screens stack */
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    transition: opacity 0.35s ease, transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    user-select: none;
+  }
+
+  .screen.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.92);
+  }
+
+  /* Status bar */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 28px 6px;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    z-index: 10;
+    position: relative;
+  }
+  .status-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .status-icons svg { width: 16px; height: 16px; }
+  .battery {
+    width: 24px;
+    height: 12px;
+    border: 1.2px solid #fff;
+    border-radius: 3px;
+    position: relative;
+    padding: 1px;
+  }
+  .battery::after {
+    content: "";
+    position: absolute;
+    right: -3px; top: 3px;
+    width: 2px; height: 4px;
+    background: #fff;
+    border-radius: 0 1px 1px 0;
+  }
+  .battery-fill {
+    background: #fff;
+    height: 100%;
+    width: 100%;
+    border-radius: 1px;
+  }
+
+  /* =================== HOME SCREEN =================== */
+  #home {
+    background: linear-gradient(180deg, #2db864 0%, #ff8c3d 50%, #4db8ff 100%);
+  }
+
+  .apps-grid {
+    flex: 1;
+    padding: 20px 24px 10px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 24px 16px;
+    align-content: start;
+  }
+
+  .widget {
+    grid-column: span 2;
+    grid-row: span 2;
+    background: #f2f2f7;
+    border-radius: 18px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    color: #000;
+    aspect-ratio: 1;
+  }
+  .widget-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+  .widget-icon-small {
+    width: 24px; height: 24px;
+    background: #e6effd;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .widget-icon-small svg { width: 14px; height: 14px; color: #007aff; }
+  .widget-mail-icon svg { width: 22px; height: 22px; color: #1a1a1a; }
+  .widget-percent {
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 2px;
+  }
+  .widget-label {
+    font-size: 11px;
+    color: #666;
+  }
+  .widget-bar {
+    width: 100%;
+    height: 4px;
+    background: #e5e5ea;
+    border-radius: 2px;
+    margin-top: 6px;
+    overflow: hidden;
+  }
+  .widget-bar-fill {
+    width: 60%;
+    height: 100%;
+    background: #4a7bff;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+  .app-icon {
+    width: 62px;
+    height: 62px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    transition: transform 0.15s ease;
+  }
+  .app:active .app-icon { transform: scale(0.9); }
+  .app-name {
+    font-size: 11px;
+    color: #fff;
+    font-weight: 400;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+  }
+
+  /* Individual app icon styles */
+  .ic-facetime { background: linear-gradient(180deg, #5fd65f 0%, #2dc92d 100%); }
+  .ic-calendar { background: #fff; flex-direction: column; gap: 0; }
+  .ic-calendar .cal-day { font-size: 9px; color: #ff3b30; font-weight: 600; text-transform: uppercase; margin-top: 8px;}
+  .ic-calendar .cal-num { font-size: 30px; color: #1a1a1a; font-weight: 300; line-height: 1; margin-top: -2px;}
+  .ic-photos { background: #fff; padding: 8px; }
+  .ic-camera { background: linear-gradient(180deg, #e5e5ea 0%, #8e8e93 100%); }
+  .ic-mail { background: linear-gradient(180deg, #4ca7ff 0%, #0a84ff 100%); }
+  .ic-clock { background: #000; padding: 4px; }
+  .ic-maps { background: #fff; padding: 0; overflow: hidden; }
+  .ic-weather { background: linear-gradient(180deg, #5a9bff 0%, #1e6bdc 100%); }
+  .ic-reminders { background: #fff; padding: 10px; }
+  .ic-notes { background: #fff; padding: 0; overflow: hidden; }
+  .ic-stocks { background: #000; padding: 8px; }
+  .ic-news { background: #fff; }
+  .ic-privacy { background: linear-gradient(180deg, #b85cff 0%, #6a2edc 100%); padding: 10px; cursor: pointer; }
+
+  /* Page dots */
+  .dots {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    padding: 4px 0 10px;
+  }
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.4);
+  }
+  .dot.active { background: #fff; }
+
+  /* Dock */
+  .dock {
+    margin: 0 12px 6px;
+    padding: 12px 8px;
+    background: rgba(255,255,255,0.2);
+    backdrop-filter: blur(30px);
+    -webkit-backdrop-filter: blur(30px);
+    border-radius: 28px;
+    display: flex;
+    justify-content: space-around;
+  }
+  .dock .app-name { display: none; }
+
+  /* Home indicator */
+  .home-indicator {
+    display: flex;
+    justify-content: center;
+    padding: 6px 0 8px;
+  }
+  .home-indicator span {
+    width: 120px; height: 4px;
+    background: #fff;
+    border-radius: 3px;
+  }
+
+  /* =================== PRIVACY APP SCREEN =================== */
+  #privacy {
+    background: linear-gradient(180deg, #ffb366 0%, #ff8c3d 45%, #ff7519 100%);
+  }
+
+  #privacy::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 25%, rgba(255,255,255,0.2) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .app-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 24px 8px;
+    position: relative;
+    z-index: 2;
+    color: #fff;
+  }
+  .back-btn, .menu-btn {
+    background: none; border: none; color: #fff;
+    cursor: pointer; padding: 6px;
+  }
+  .back-btn svg, .menu-btn svg { width: 22px; height: 22px; }
+  .app-title {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+
+  .app-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 30px 24px 20px;
+    position: relative;
+    z-index: 2;
+    color: #fff;
+  }
+
+  .eye-wrap {
+    margin: 20px 0 34px;
+    position: relative;
+  }
+  .eye-wrap svg {
+    width: 180px; height: 180px;
+    filter: drop-shadow(0 6px 20px rgba(180, 80, 20, 0.3));
+  }
+  .eye-wrap .pulse {
+    position: absolute;
+    inset: 20%;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.35);
+    animation: ripple 2.6s ease-out infinite;
+  }
+  .eye-wrap .pulse:nth-child(2) { animation-delay: 1.3s; }
+  @keyframes ripple {
+    0% { transform: scale(0.8); opacity: 0.8; }
+    100% { transform: scale(1.6); opacity: 0; }
+  }
+
+  /* Invisible screen toggle row */
+  .toggle-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 6px;
+    margin-bottom: 20px;
+  }
+  .toggle-row .lbl {
+    font-size: 22px;
+    font-weight: 600;
+  }
+  .switch {
+    position: relative;
+    width: 52px; height: 30px;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider-tog {
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0.3);
+    border-radius: 30px;
+    cursor: pointer;
+    transition: background 0.3s ease;
+  }
+  .slider-tog::before {
+    content: "";
+    position: absolute;
+    height: 26px; width: 26px;
+    left: 2px; top: 2px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  }
+  input:checked + .slider-tog { background: #8b3dff; }
+  input:checked + .slider-tog::before { transform: translateX(22px); }
+
+  /* Slide-to-activate card */
+  .slide-card {
+    width: 100%;
+    background: rgba(255,255,255,0.22);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255,255,255,0.3);
+    border-radius: 22px;
+    padding: 18px 20px 22px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+  }
+  .slide-card .scap {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 14px;
+  }
+
+  .track {
+    position: relative;
+    height: 44px;
+    background: rgba(255,255,255,0.25);
+    border-radius: 22px;
+    overflow: hidden;
+    touch-action: none;
+  }
+  .track-fill {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 44px;
+    background: linear-gradient(90deg, rgba(255,255,255,0.4), rgba(255,255,255,0.25));
+    border-radius: 22px;
+    transition: width 0.05s linear;
+  }
+  .track-hint {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: rgba(255,255,255,0.85);
+    font-weight: 500;
+    letter-spacing: 0.3px;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .track-hint .arrows {
+    display: inline-block;
+    margin-left: 8px;
+    animation: arrowSlide 1.8s ease-in-out infinite;
+  }
+  @keyframes arrowSlide {
+    0%, 100% { transform: translateX(0); opacity: 0.6; }
+    50% { transform: translateX(6px); opacity: 1; }
+  }
+  .thumb {
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 38px; height: 38px;
+    background: #fff;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    transition: left 0.05s linear;
+    z-index: 2;
+  }
+  .thumb:active { cursor: grabbing; }
+  .thumb svg {
+    width: 20px; height: 20px;
+    color: #ff7519;
+  }
+
+  /* Black takeover when slider completes */
+  #privacy.black-mode {
+    background: #000 !important;
+    transition: background 0.5s ease;
+  }
+  #privacy.black-mode::before { opacity: 0; transition: opacity 0.5s; }
+  #privacy.black-mode .app-topbar,
+  #privacy.black-mode .eye-wrap,
+  #privacy.black-mode .toggle-row,
+  #privacy.black-mode .slide-card {
+    opacity: 0;
+    transition: opacity 0.6s ease;
+  }
+
+  .tap-restore {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255,255,255,0.25);
+    font-size: 13px;
+    z-index: 20;
+    cursor: pointer;
+  }
+  #privacy.black-mode .tap-restore { display: flex; }
+
+  .home-indicator-dark span { background: rgba(255,255,255,0.7); }
+</style>
+</head>
+<body>
+
+<div class="device">
+
+  <!-- =================== HOME SCREEN =================== -->
+  <div class="screen" id="home">
+    <div class="status-bar">
+      <span>9:41</span>
+      <div class="status-icons">
+        <svg viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="0.5"/><rect x="5" y="5" width="3" height="7" rx="0.5"/><rect x="10" y="2" width="3" height="10" rx="0.5"/><rect x="15" y="0" width="3" height="12" rx="0.5"/></svg>
+        <svg viewBox="0 0 16 12" fill="currentColor"><path d="M8 10.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM4.2 7.2a5.4 5.4 0 017.6 0 .8.8 0 001.15-1.15 7 7 0 00-9.9 0A.8.8 0 004.2 7.2zM1.1 4.15a9.8 9.8 0 0113.8 0 .8.8 0 001.15-1.15 11.4 11.4 0 00-16.1 0A.8.8 0 001.1 4.15z"/></svg>
+        <div class="battery"><div class="battery-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="apps-grid">
+      <!-- Projects widget -->
+      <div class="widget">
+        <div class="widget-top">
+          <div class="widget-mail-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+          </div>
+          <div class="widget-icon-small">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 10V4a8 8 0 018 8h-8z"/></svg>
+          </div>
+        </div>
+        <div>
+          <div class="widget-percent">60</div>
+          <div class="widget-label">% Complete</div>
+          <div class="widget-bar"><div class="widget-bar-fill"></div></div>
+        </div>
+      </div>
+
+      <!-- FaceTime -->
+      <div class="app">
+        <div class="app-icon ic-facetime">
+          <svg viewBox="0 0 24 24" fill="white"><path d="M17 10.5V7a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h12a1 1 0 001-1v-3.5l4 4v-11l-4 4z"/></svg>
+        </div>
+        <span class="app-name">FaceTime</span>
+      </div>
+
+      <!-- Calendar -->
+      <div class="app">
+        <div class="app-icon ic-calendar">
+          <span class="cal-day">Mon</span>
+          <span class="cal-num">8</span>
+        </div>
+        <span class="app-name">Calendar</span>
+      </div>
+
+      <!-- Photos -->
+      <div class="app">
+        <div class="app-icon ic-photos">
+          <svg viewBox="0 0 48 48">
+            <defs>
+              <linearGradient id="p1" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#ffcc00"/><stop offset="1" stop-color="#ff9500"/></linearGradient>
+              <linearGradient id="p2" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#ff3b30"/><stop offset="1" stop-color="#ff2d55"/></linearGradient>
+              <linearGradient id="p3" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#af52de"/><stop offset="1" stop-color="#5856d6"/></linearGradient>
+              <linearGradient id="p4" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#007aff"/><stop offset="1" stop-color="#34c759"/></linearGradient>
+            </defs>
+            <path d="M24 6 A6 18 0 0 1 24 42 Z" fill="url(#p1)"/>
+            <path d="M24 42 A18 6 0 0 1 6 24 Z" fill="url(#p2)"/>
+            <path d="M6 24 A18 18 0 0 1 24 6 Z" fill="url(#p3)"/>
+            <path d="M24 6 A18 18 0 0 1 42 24 L24 24 Z" fill="url(#p4)"/>
+            <circle cx="24" cy="24" r="5" fill="white"/>
+          </svg>
+        </div>
+        <span class="app-name">Photo</span>
+      </div>
+
+      <!-- Camera -->
+      <div class="app">
+        <div class="app-icon ic-camera">
+          <svg viewBox="0 0 24 24" fill="#1a1a1a"><path d="M20 6h-3.17l-1.24-1.35A2 2 0 0014.12 4H9.88c-.56 0-1.1.24-1.48.65L7.17 6H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2zm-8 11a4 4 0 110-8 4 4 0 010 8z"/></svg>
+        </div>
+        <span class="app-name">Camera</span>
+      </div>
+
+      <!-- Mail -->
+      <div class="app">
+        <div class="app-icon ic-mail">
+          <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+        </div>
+        <span class="app-name">Mail</span>
+      </div>
+
+      <!-- Clock -->
+      <div class="app">
+        <div class="app-icon ic-clock">
+          <svg viewBox="0 0 48 48">
+            <circle cx="24" cy="24" r="22" fill="white"/>
+            <circle cx="24" cy="24" r="22" fill="none" stroke="black" stroke-width="1.5"/>
+            <g stroke="black" stroke-width="1" fill="none">
+              <line x1="24" y1="4" x2="24" y2="7"/>
+              <line x1="24" y1="41" x2="24" y2="44"/>
+              <line x1="4" y1="24" x2="7" y2="24"/>
+              <line x1="41" y1="24" x2="44" y2="24"/>
+            </g>
+            <line x1="24" y1="24" x2="24" y2="10" stroke="black" stroke-width="2" stroke-linecap="round"/>
+            <line x1="24" y1="24" x2="34" y2="24" stroke="black" stroke-width="2" stroke-linecap="round"/>
+            <line x1="24" y1="24" x2="16" y2="32" stroke="#ff9500" stroke-width="1" stroke-linecap="round"/>
+            <circle cx="24" cy="24" r="1.5" fill="#ff9500"/>
+          </svg>
+        </div>
+        <span class="app-name">Clock</span>
+      </div>
+
+      <!-- Maps -->
+      <div class="app">
+        <div class="app-icon ic-maps">
+          <svg viewBox="0 0 48 48">
+            <rect width="48" height="48" fill="#d4e8d4"/>
+            <path d="M0 30 L20 20 L35 28 L48 22 L48 48 L0 48 Z" fill="#a8d5a8"/>
+            <path d="M5 10 L25 5 L45 12 L45 20 L25 15 L5 18 Z" fill="#fff" opacity="0.6"/>
+            <path d="M20 48 L22 20 L26 20 L28 48 Z" fill="#ffcc00" opacity="0.8"/>
+            <circle cx="24" cy="22" r="6" fill="#ff3b30"/>
+            <circle cx="24" cy="22" r="2.5" fill="white"/>
+          </svg>
+        </div>
+        <span class="app-name">Maps</span>
+      </div>
+
+      <!-- Weather -->
+      <div class="app">
+        <div class="app-icon ic-weather">
+          <svg viewBox="0 0 48 48" fill="white">
+            <circle cx="30" cy="18" r="8" fill="#ffcc00"/>
+            <path d="M8 34 Q8 28, 14 28 Q16 22, 22 22 Q28 22, 30 28 Q38 28, 38 34 Q38 40, 32 40 L14 40 Q8 40, 8 34 Z" fill="white"/>
+          </svg>
+        </div>
+        <span class="app-name">Weather</span>
+      </div>
+
+      <!-- Reminders -->
+      <div class="app">
+        <div class="app-icon ic-reminders">
+          <svg viewBox="0 0 48 48">
+            <circle cx="12" cy="12" r="4" fill="#ff3b30"/>
+            <line x1="20" y1="12" x2="40" y2="12" stroke="#ccc" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="24" r="4" fill="#ff9500"/>
+            <line x1="20" y1="24" x2="40" y2="24" stroke="#ccc" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="36" r="4" fill="#5856d6"/>
+            <line x1="20" y1="36" x2="40" y2="36" stroke="#ccc" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <span class="app-name">Reminders</span>
+      </div>
+
+      <!-- Notes -->
+      <div class="app">
+        <div class="app-icon ic-notes">
+          <svg viewBox="0 0 48 48">
+            <rect width="48" height="14" fill="#ffcc00"/>
+            <rect y="14" width="48" height="34" fill="#fff"/>
+            <line x1="8" y1="22" x2="40" y2="22" stroke="#e5e5ea" stroke-width="1.5"/>
+            <line x1="8" y1="28" x2="40" y2="28" stroke="#e5e5ea" stroke-width="1.5"/>
+            <line x1="8" y1="34" x2="40" y2="34" stroke="#e5e5ea" stroke-width="1.5"/>
+            <line x1="8" y1="40" x2="30" y2="40" stroke="#e5e5ea" stroke-width="1.5"/>
+          </svg>
+        </div>
+        <span class="app-name">Notes</span>
+      </div>
+
+      <!-- Stocks -->
+      <div class="app">
+        <div class="app-icon ic-stocks">
+          <svg viewBox="0 0 48 48" fill="none">
+            <polyline points="0,32 8,28 14,30 20,18 26,22 32,10 40,14 48,8" stroke="white" stroke-width="2" fill="none"/>
+            <circle cx="32" cy="10" r="2" fill="#34c759"/>
+          </svg>
+        </div>
+        <span class="app-name">Stocks</span>
+      </div>
+
+      <!-- News -->
+      <div class="app">
+        <div class="app-icon ic-news">
+          <svg viewBox="0 0 48 48">
+            <rect width="48" height="48" fill="white"/>
+            <path d="M8 12 L20 12 L14 36 Z M28 12 L40 12 L34 36 Z" fill="#ff2d55"/>
+          </svg>
+        </div>
+        <span class="app-name">News</span>
+      </div>
+
+      <!-- PrivacySide app -->
+      <div class="app" id="privacyApp">
+        <div class="app-icon ic-privacy">
+          <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+            <g fill="white">
+              <path d="M20 11 C11 11 5 19 3 20 C5 21 11 29 20 29 C29 29 35 21 37 20 C35 19 29 11 20 11 Z M20 15 C22.8 15 25 17.2 25 20 C25 22.8 22.8 25 20 25 C17.2 25 15 22.8 15 20 C15 17.2 17.2 15 20 15 Z"/>
+            </g>
+            <line x1="8" y1="6" x2="34" y2="34" stroke="white" stroke-width="3" stroke-linecap="round"/>
+            <line x1="8" y1="6" x2="34" y2="34" stroke="#6a2edc" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <span class="app-name">PrivacySide</span>
+      </div>
+    </div>
+
+    <div class="dots">
+      <span class="dot active"></span>
+      <span class="dot"></span>
+      <span class="dot"></span>
+    </div>
+
+    <div class="dock">
+      <div class="app">
+        <div class="app-icon ic-facetime">
+          <svg viewBox="0 0 24 24" fill="white"><path d="M20 15.5c-1.25 0-2.45-.2-3.57-.57a1 1 0 00-1.02.24l-2.2 2.2a15.07 15.07 0 01-6.58-6.58l2.2-2.2a1 1 0 00.24-1.02C8.7 6.45 8.5 5.25 8.5 4a1 1 0 00-1-1H4a1 1 0 00-1 1 17 17 0 0017 17 1 1 0 001-1v-3.5a1 1 0 00-1-1z"/></svg>
+        </div>
+      </div>
+      <div class="app">
+        <div class="app-icon" style="background: #fff; padding: 4px;">
+          <svg viewBox="0 0 40 40">
+            <circle cx="20" cy="20" r="18" fill="#007aff"/>
+            <path d="M20 4 L23 20 L36 22 L22 24 L20 36 L18 24 L4 22 L17 20 Z" fill="white"/>
+            <circle cx="20" cy="22" r="4" fill="white"/>
+          </svg>
+        </div>
+      </div>
+      <div class="app">
+        <div class="app-icon" style="background: linear-gradient(180deg, #5fd65f 0%, #2dc92d 100%);">
+          <svg viewBox="0 0 24 24" fill="white"><path d="M12 2a10 10 0 00-8.5 15.2L2 22l4.8-1.5A10 10 0 1012 2z"/></svg>
+        </div>
+      </div>
+      <div class="app">
+        <div class="app-icon" style="background: #fff;">
+          <svg viewBox="0 0 40 40">
+            <defs><linearGradient id="mus" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff2d55"/><stop offset="1" stop-color="#af52de"/></linearGradient></defs>
+            <path d="M16 28 L16 10 L30 8 L30 26" stroke="url(#mus)" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <circle cx="14" cy="28" r="4" fill="url(#mus)"/>
+            <circle cx="28" cy="26" r="4" fill="url(#mus)"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="home-indicator"><span></span></div>
+  </div>
+
+  <!-- =================== PRIVACY APP SCREEN =================== -->
+  <div class="screen hidden" id="privacy">
+    <div class="status-bar">
+      <span>9:41</span>
+      <div class="status-icons">
+        <svg viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="0.5"/><rect x="5" y="5" width="3" height="7" rx="0.5"/><rect x="10" y="2" width="3" height="10" rx="0.5"/><rect x="15" y="0" width="3" height="12" rx="0.5"/></svg>
+        <svg viewBox="0 0 16 12" fill="currentColor"><path d="M8 10.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM4.2 7.2a5.4 5.4 0 017.6 0 .8.8 0 001.15-1.15 7 7 0 00-9.9 0A.8.8 0 004.2 7.2zM1.1 4.15a9.8 9.8 0 0113.8 0 .8.8 0 001.15-1.15 11.4 11.4 0 00-16.1 0A.8.8 0 001.1 4.15z"/></svg>
+        <div class="battery"><div class="battery-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="app-topbar">
+      <button class="back-btn" id="backBtn" aria-label="Back">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <h1 class="app-title">Screen setting</h1>
+      <button class="menu-btn" aria-label="Menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="app-main">
+      <div class="eye-wrap">
+        <span class="pulse"></span>
+        <span class="pulse"></span>
+        <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <mask id="cut2">
+              <rect width="200" height="200" fill="white"/>
+              <path d="M 30 30 L 50 10 L 185 165 L 165 185 Z" fill="black"/>
+            </mask>
+          </defs>
+          <g fill="white" mask="url(#cut2)">
+            <path d="M 100 55 C 55 55, 25 90, 15 100 C 25 110, 55 145, 100 145 C 145 145, 175 110, 185 100 C 175 90, 145 55, 100 55 Z"/>
+            <circle cx="100" cy="100" r="28" fill="#ff7519"/>
+          </g>
+          <line x1="38" y1="30" x2="175" y2="175" stroke="white" stroke-width="14" stroke-linecap="round"/>
+          <line x1="38" y1="30" x2="175" y2="175" stroke="#ff7519" stroke-width="6" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <div class="toggle-row">
+        <span class="lbl">Invisible screen</span>
+        <label class="switch">
+          <input type="checkbox" id="toggle">
+          <span class="slider-tog"></span>
+        </label>
+      </div>
+
+      <div class="slide-card">
+        <div class="scap">Invisible screen</div>
+        <div class="track" id="track">
+          <div class="track-fill" id="trackFill"></div>
+          <div class="track-hint" id="trackHint">
+            Slide to activate <span class="arrows">››</span>
+          </div>
+          <div class="thumb" id="thumb">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tap-restore" id="tapRestore">tap to restore</div>
+    <div class="home-indicator home-indicator-dark"><span></span></div>
+  </div>
+
+</div>
+
+<script>
+  const homeScreen = document.getElementById('home');
+  const privacyScreen = document.getElementById('privacy');
+  const privacyApp = document.getElementById('privacyApp');
+  const backBtn = document.getElementById('backBtn');
+  const toggle = document.getElementById('toggle');
+  const track = document.getElementById('track');
+  const thumb = document.getElementById('thumb');
+  const trackFill = document.getElementById('trackFill');
+  const trackHint = document.getElementById('trackHint');
+  const tapRestore = document.getElementById('tapRestore');
+
+  // Navigate to privacy app
+  privacyApp.addEventListener('click', () => {
+    homeScreen.classList.add('hidden');
+    privacyScreen.classList.remove('hidden');
+  });
+
+  // Back to home
+  backBtn.addEventListener('click', () => {
+    resetSlider();
+    privacyScreen.classList.remove('black-mode');
+    privacyScreen.classList.add('hidden');
+    homeScreen.classList.remove('hidden');
+    toggle.checked = false;
+  });
+
+  // Toggle (just the green switch)
+  toggle.addEventListener('change', () => {
+    // Small indicator only — does not turn black (that's the slider's job)
+  });
+
+  // Slide-to-activate logic
+  let isDragging = false;
+  let startX = 0;
+  let currentX = 0;
+  let maxX = 0;
+
+  function getMaxX() {
+    return track.offsetWidth - thumb.offsetWidth - 6; // 3px padding each side
+  }
+
+  function setThumb(x) {
+    const max = getMaxX();
+    x = Math.max(0, Math.min(x, max));
+    thumb.style.left = (x + 3) + 'px';
+    trackFill.style.width = (x + thumb.offsetWidth + 3) + 'px';
+    trackHint.style.opacity = 1 - (x / max) * 1.5;
+    return x;
+  }
+
+  function resetSlider() {
+    thumb.style.transition = 'left 0.3s ease';
+    trackFill.style.transition = 'width 0.3s ease';
+    setThumb(0);
+    trackHint.style.opacity = 1;
+    setTimeout(() => {
+      thumb.style.transition = 'left 0.05s linear';
+      trackFill.style.transition = 'width 0.05s linear';
+    }, 300);
+  }
+
+  function onStart(e) {
+    if (privacyScreen.classList.contains('black-mode')) return;
+    isDragging = true;
+    startX = (e.touches ? e.touches[0].clientX : e.clientX) - parseFloat(thumb.style.left || 3);
+    thumb.style.transition = 'none';
+    trackFill.style.transition = 'none';
+    e.preventDefault();
+  }
+
+  function onMove(e) {
+    if (!isDragging) return;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    currentX = clientX - startX - 3;
+    const pos = setThumb(currentX);
+    const max = getMaxX();
+    if (pos >= max - 2) {
+      // Activate black mode
+      isDragging = false;
+      activateBlack();
+    }
+  }
+
+  function onEnd() {
+    if (!isDragging) return;
+    isDragging = false;
+    if (privacyScreen.classList.contains('black-mode')) return;
+    // Snap back if not complete
+    const max = getMaxX();
+    const pos = parseFloat(thumb.style.left || 3) - 3;
+    if (pos < max - 2) {
+      resetSlider();
+    }
+  }
+
+  function activateBlack() {
+    setThumb(getMaxX());
+    privacyScreen.classList.add('black-mode');
+    toggle.checked = true;
+  }
+
+  // Mouse
+  thumb.addEventListener('mousedown', onStart);
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onEnd);
+
+  // Touch
+  thumb.addEventListener('touchstart', onStart, { passive: false });
+  document.addEventListener('touchmove', onMove, { passive: false });
+  document.addEventListener('touchend', onEnd);
+
+  // Tap to restore from black
+  tapRestore.addEventListener('click', () => {
+    privacyScreen.classList.remove('black-mode');
+    resetSlider();
+    toggle.checked = false;
+  });
+</script>
+</body>
+</html>
